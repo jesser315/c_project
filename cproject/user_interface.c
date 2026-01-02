@@ -1,0 +1,454 @@
+#include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include "C:\Users\jesse\OneDrive\Desktop\cproject\raylib-5.5_win64_mingw-w64\include\raylib.h"
+
+typedef struct
+{
+    char nom[40];
+    float poids;
+} Epreuve;
+
+typedef struct
+{
+    char code[10];
+    char nom[50];
+    int nb_epreuves;
+    Epreuve epreuves[10];
+} Module;
+
+char *search_student_class(const char *name);
+
+typedef enum
+{
+    MAIN,
+    SEARCH,
+    MIN_GRADE,
+    YEAR_SELECT,
+    SEMESTER_SELECT,
+    MODULE_SELECT,
+    EPREUVE_SELECT,
+    GRADE_INPUT,
+    RESULT_DISPLAY
+} State;
+
+int main()
+{
+    // Initialize the window
+    InitWindow(800, 450, "Student Class Search");
+
+    State currentState = MAIN;
+    char inputText[100] = "";
+    char resultText[100] = "";
+
+    // Variables for minimum grade
+    int selectedYear = 0;
+    int selectedSemester = 0;
+    Module *currentModules;
+    int nbModules;
+    Module selectedModule;
+    int selectedEpreuve = -1;
+    float inputGrades[10];
+    int currentInputIndex = 0;
+    char inputBuffer[20] = "";
+    char resultDisplay[200] = "";
+    float moduleScrollY = 0.0f;
+    float epreuveScrollY = 0.0f;
+    int inputIndices[10];
+    int numInputs;
+
+    // Module definitions
+    Module inf01 = {"INF01", "Algorithmique & Prog", 4, {{"Examen Algo", 0.35}, {"DS Algo", 0.15}, {"TP Atelier", 0.25}, {"Examen Archi", 0.25}}};
+
+    Module scs01 = {"SCS01", "Management & Droit", 6, {{"Manag Examen", 0.2}, {"Manag CC", 0.133}, {"Macro Examen", 0.2}, {"Macro CC", 0.133}, {"Droit Examen", 0.233}, {"Droit CC", 0.1}}};
+
+    Module mdi01 = {"MDI01", "Maths & Probas", 4, {{"Maths TIC", 0.25}, {"Signal", 0.25}, {"Examen Proba", 0.3}, {"DS Proba", 0.2}}};
+
+    Module elc01 = {"ELC01", "Electronique", 6, {{"Exam Numeriq", 0.25}, {"CC Numeriq", 0.25}, {"Exam Hyperfr", 0.175}, {"CC Hyperfr", 0.075}, {"Exam Antenne", 0.175}, {"CC Antenne", 0.075}}};
+
+    Module lcg01 = {"LCG01", "Langues & Com", 5, {{"Exam Anglais", 0.21}, {"CC Anglais", 0.09}, {"Exam Francais", 0.48}, {"CC Francais", 0.12}, {"Seminaire", 0.1}}};
+
+    Module res01 = {"RES01", "Reseaux", 3, {{"Intro Techno", 0.3333}, {"Telecom", 0.3333}, {"Reseaux Loc", 0.3333}}};
+
+    Module modules_s1[6] = {elc01, inf01, res01, mdi01, scs01, lcg01};
+
+    // For semester 2
+    Module elc02 = {"ELC02-01", "Traitement Embarque", 4, {{"Archi & Prog (Examen)", 0.25}, {"Archi & Prog (TP)", 0.25}, {"Theorie Info (Examen)", 0.25}, {"Projet RF (TP)", 0.25}}};
+
+    Module inf02 = {"INF02-01", "Bases de Donnees & Sys", 6, {{"Concept BDR (Examen)", 0.35}, {"Concept BDR (CC)", 0.15}, {"POO C++ (Examen)", 0.175}, {"POO C++ (CC)", 0.075}, {"Linux Sys (Examen)", 0.075}, {"Linux Sys (TP/CC)", 0.175}}};
+
+    Module res02 = {"RES02-01", "Reseaux IP", 3, {{"Routage (Examen)", 0.6}, {"Routage (DS)", 0.15}, {"Pratique Res (TP)", 0.25}}};
+
+    Module mdi02 = {"MDI02-01", "Optimisation & Signal", 4, {{"Rech. Operationnelle", 0.25}, {"Optimisation Convex", 0.25}, {"Traitement Signal (Ex)", 0.2}, {"Traitement Signal (TP)", 0.3}}};
+
+    Module scs02 = {"SCS02-01", "Management & Projets", 3, {{"Management (Examen)", 0.198}, {"Management (CC)", 0.132}, {"Projet PACTE", 0.66}}};
+
+    Module lcg02 = {"LCG02-01", "Tech de Com (Langues)", 4, {{"Anglais (Examen)", 0.36}, {"Anglais (CC)", 0.24}, {"Francais (Examen)", 0.3}, {"Seminaires (CC)", 0.1}}};
+
+    Module modules_s2[6] = {elc02, inf02, res02, mdi02, scs02, lcg02};
+
+    // For semester 3 (Year 2, Semester 1)
+    Module elc03 = {"ELC03-01", "Comm. Haut-Debit", 5, {{"Optique (Examen)", 0.30}, {"Optique (DS)", 0.20}, {"Trans. Num (Examen)", 0.30}, {"Trans. Num (DS)", 0.125}, {"Trans. Num (TP)", 0.075}}};
+
+    Module inf03 = {"INF03-01", "Conception & Dev", 4, {{"UML (Examen)", 0.25}, {"Web/Mobile (Examen)", 0.30}, {"Web/Mobile (CC)", 0.20}, {"Projet Dev (PR)", 0.25}}};
+
+    Module res03 = {"RES03-01", "Reseaux Sans Fil", 4, {{"Propagation (Examen)", 0.198}, {"Propagation (CC)", 0.132}, {"Reseau Cell (Examen)", 0.33}, {"WLAN & IP (Examen)", 0.33}}};
+
+    Module mdi03 = {"MDI03-01", "Data Science", 4, {{"Inference Stat (Examen)", 0.35}, {"Inference Stat (DS)", 0.15}, {"Atelier Opti (TP)", 0.25}, {"Data Engineer (Examen)", 0.25}}};
+
+    Module scs03 = {"SCS03-01", "Finance & Entrep.", 5, {{"Compta (Examen)", 0.264}, {"Compta (CC)", 0.066}, {"Finance Ent (Examen)", 0.264}, {"Finance Ent (CC)", 0.066}, {"Culture Entrep (CC)", 0.33}}};
+
+    Module lcg03 = {"LCG03-01", "Tech Communication", 4, {{"Anglais (Examen)", 0.36}, {"Anglais (CC)", 0.24}, {"Francais (Examen)", 0.3}, {"Seminaires (CC)", 0.1}}};
+
+    Module modules_s3[6] = {elc03, inf03, res03, mdi03, scs03, lcg03};
+
+    // For semester 4 (Year 2, Semester 2)
+    Module inf04 = {"INF04-01", "Ingenierie & Data", 5, {{"Intro Ingenierie (Exam)", 0.175}, {"Intro Ingenierie (CC)", 0.075}, {"Tech Services (Exam)", 0.25}, {"Fondement IA (Exam)", 0.25}, {"Big Data (Exam)", 0.25}}};
+
+    Module res04 = {"RES04-01", "IoT, Cloud & Mobile", 6, {{"IoT Devices (Exam)", 0.25}, {"Cloud (Exam)", 0.175}, {"Cloud (CC)", 0.075}, {"Reseaux LTE (Exam)", 0.25}, {"Migration 6G (Exam)", 0.175}, {"Migration 6G (CC)", 0.075}}};
+
+    Module sec04 = {"INFSCS04", "Securite & Eco", 6, {{"Crypto (Exam)", 0.25}, {"Cyber Security (Exam)", 0.25}, {"Plateformes (Exam)", 0.15}, {"Plateformes (CC)", 0.1}, {"Droit Num. (Exam)", 0.15}, {"Droit Num. (CC)", 0.1}}};
+
+    Module uec04 = {"UEC04", "Unites au Choix", 4, {{"Culture Gen (CC)", 0.25}, {"Sys Avances (CC)", 0.25}, {"Certifications (CC)", 0.25}, {"Digital/Eco (CC)", 0.25}}};
+
+    Module prj04 = {"PRJ04", "Projets & Challenges", 2, {{"Challenge Entrep (CC)", 0.4}, {"Projet P2M", 0.6}}};
+
+    Module modules_s4[5] = {inf04, res04, sec04, uec04, prj04};
+
+    // Main game loop
+    while (!WindowShouldClose())
+    {
+        // Update
+        if (IsKeyPressed(KEY_ESCAPE))
+            break;
+
+        if (currentState == MAIN)
+        {
+            Rectangle buttonRect = {300, 200, 200, 50};
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), buttonRect))
+            {
+                currentState = SEARCH;
+                inputText[0] = '\0';
+                resultText[0] = '\0';
+            }
+            Rectangle minGradeButton = {300, 260, 200, 50};
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), minGradeButton))
+            {
+                currentState = YEAR_SELECT;
+            }
+        }
+        else if (currentState == SEARCH)
+        {
+            // Handle input
+            int charPressed = GetCharPressed();
+            if (charPressed >= 32 && charPressed <= 126 && strlen(inputText) < 99)
+            {
+                int len = strlen(inputText);
+                inputText[len] = (char)charPressed;
+                inputText[len + 1] = '\0';
+            }
+            if (IsKeyPressed(KEY_BACKSPACE) && strlen(inputText) > 0)
+            {
+                inputText[strlen(inputText) - 1] = '\0';
+            }
+
+            Rectangle searchButton = {300, 230, 200, 50};
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), searchButton))
+            {
+                strcpy(resultText, search_student_class(inputText));
+            }
+
+            Rectangle backButton = {300, 380, 200, 50};
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), backButton))
+            {
+                currentState = MAIN;
+            }
+        }
+        else if (currentState == YEAR_SELECT)
+        {
+            Rectangle b1 = {200, 200, 50, 50};
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), b1))
+            {
+                selectedYear = 1;
+                currentState = SEMESTER_SELECT;
+            }
+            Rectangle b2 = {260, 200, 50, 50};
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), b2))
+            {
+                selectedYear = 2;
+                currentState = SEMESTER_SELECT;
+            }
+            Rectangle b3 = {320, 200, 50, 50};
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), b3))
+            {
+                selectedYear = 3;
+                currentState = SEMESTER_SELECT;
+            }
+        }
+        else if (currentState == SEMESTER_SELECT)
+        {
+            Rectangle b1 = {200, 200, 50, 50};
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), b1))
+            {
+                selectedSemester = 1;
+                if (selectedYear == 1 && selectedSemester == 1)
+                {
+                    currentModules = modules_s1;
+                    nbModules = 6;
+                }
+                else if (selectedYear == 1 && selectedSemester == 2)
+                {
+                    currentModules = modules_s2;
+                    nbModules = 6;
+                }
+                else if (selectedYear == 2 && selectedSemester == 1)
+                {
+                    currentModules = modules_s3;
+                    nbModules = 6;
+                }
+                currentState = MODULE_SELECT;
+            }
+            Rectangle b2 = {260, 200, 50, 50};
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), b2))
+            {
+                selectedSemester = 2;
+                if (selectedYear == 1 && selectedSemester == 1)
+                {
+                    currentModules = modules_s1;
+                    nbModules = 6;
+                }
+                else if (selectedYear == 1 && selectedSemester == 2)
+                {
+                    currentModules = modules_s2;
+                    nbModules = 6;
+                }
+                else if (selectedYear == 2 && selectedSemester == 2)
+                {
+                    currentModules = modules_s4;
+                    nbModules = 5;
+                }
+                currentState = MODULE_SELECT;
+            }
+        }
+        else if (currentState == MODULE_SELECT)
+        {
+            // Update scroll
+            float wheel = GetMouseWheelMove();
+            moduleScrollY -= wheel * 20.0f;
+            if (moduleScrollY > 0)
+                moduleScrollY = 0;
+            float maxScroll = (nbModules * 60.0f) - 400.0f; // visible area height
+            if (maxScroll < 0)
+                maxScroll = 0;
+            if (moduleScrollY < -maxScroll)
+                moduleScrollY = -maxScroll;
+
+            for (int i = 0; i < nbModules; i++)
+            {
+                Rectangle b = {200, 50 + i * 60 + moduleScrollY, 400, 50};
+                if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), b))
+                {
+                    selectedModule = currentModules[i];
+                    currentState = EPREUVE_SELECT;
+                }
+            }
+        }
+        else if (currentState == EPREUVE_SELECT)
+        {
+            // Update scroll
+            float wheel = GetMouseWheelMove();
+            epreuveScrollY -= wheel * 20.0f;
+            if (epreuveScrollY > 0)
+                epreuveScrollY = 0;
+            float maxScroll = (selectedModule.nb_epreuves * 60.0f) - 400.0f;
+            if (maxScroll < 0)
+                maxScroll = 0;
+            if (epreuveScrollY < -maxScroll)
+                epreuveScrollY = -maxScroll;
+
+            for (int i = 0; i < selectedModule.nb_epreuves; i++)
+            {
+                Rectangle b = {200, 50 + i * 60 + epreuveScrollY, 400, 50};
+                if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), b))
+                {
+                    selectedEpreuve = i;
+                    currentInputIndex = 0;
+                    numInputs = 0;
+                    for (int j = 0; j < selectedModule.nb_epreuves; j++)
+                    {
+                        if (j != selectedEpreuve)
+                        {
+                            inputIndices[numInputs++] = j;
+                        }
+                    }
+                    currentState = GRADE_INPUT;
+                }
+            }
+        }
+        else if (currentState == GRADE_INPUT)
+        {
+            // Handle input for grade
+            int charPressed = GetCharPressed();
+            if (charPressed >= 32 && charPressed <= 126 && strlen(inputBuffer) < 19)
+            {
+                int len = strlen(inputBuffer);
+                inputBuffer[len] = (char)charPressed;
+                inputBuffer[len + 1] = '\0';
+            }
+            if (IsKeyPressed(KEY_BACKSPACE) && strlen(inputBuffer) > 0)
+            {
+                inputBuffer[strlen(inputBuffer) - 1] = '\0';
+            }
+
+            Rectangle nextButton = {300, 230, 200, 50};
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), nextButton))
+            {
+                inputGrades[inputIndices[currentInputIndex]] = atof(inputBuffer);
+                currentInputIndex++;
+                inputBuffer[0] = '\0';
+                if (currentInputIndex >= numInputs)
+                {
+                    // Calculate result
+                    float points_acquis = 0.0;
+                    for (int i = 0; i < selectedModule.nb_epreuves; i++)
+                    {
+                        if (i != selectedEpreuve)
+                            points_acquis += inputGrades[i] * selectedModule.epreuves[i].poids;
+                    }
+                    float poids_cible = selectedModule.epreuves[selectedEpreuve].poids;
+                    float resultat = (10.0 - points_acquis) / poids_cible;
+                    if (resultat <= 0)
+                        sprintf(resultDisplay, "BRAVO ! Module DEJA VALIDE.");
+                    else if (resultat > 20)
+                        sprintf(resultDisplay, "IMPOSSIBLE... (Il faudrait %.2f/20)", resultat);
+                    else
+                        sprintf(resultDisplay, "NOTE REQUISE : %.2f / 20", resultat);
+                    currentState = RESULT_DISPLAY;
+                }
+            }
+        }
+        else if (currentState == RESULT_DISPLAY)
+        {
+            Rectangle backButton = {300, 380, 200, 50};
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), backButton))
+            {
+                currentState = MAIN;
+            }
+        }
+
+        // Draw
+        BeginDrawing();
+        ClearBackground(RAYWHITE);
+
+        if (currentState == MAIN)
+        {
+            DrawText("Student Class Search System", 250, 150, 24, BLACK);
+            Rectangle buttonRect = {300, 200, 200, 50};
+            DrawRectangleRec(buttonRect, BLUE);
+            DrawText("Search Class", 330, 215, 20, WHITE);
+            Rectangle minGradeButton = {300, 260, 200, 50};
+            DrawRectangleRec(minGradeButton, GREEN);
+            DrawText("Minimum Grade", 320, 275, 20, WHITE);
+        }
+        else if (currentState == SEARCH)
+        {
+            DrawText("Enter student name:", 200, 150, 20, BLACK);
+            Rectangle inputRect = {200, 180, 400, 30};
+            DrawRectangleRec(inputRect, LIGHTGRAY);
+            DrawRectangleLinesEx(inputRect, 2, BLACK);
+            DrawText(inputText, 210, 185, 20, BLACK);
+
+            Rectangle searchButton = {300, 230, 200, 50};
+            DrawRectangleRec(searchButton, GREEN);
+            DrawText("Search", 360, 245, 20, WHITE);
+
+            if (resultText[0] != '\0')
+            {
+                DrawText("Result:", 200, 300, 20, BLACK);
+                DrawText(resultText, 200, 330, 20, BLACK);
+            }
+
+            Rectangle backButton = {300, 380, 200, 50};
+            DrawRectangleRec(backButton, RED);
+            DrawText("Back", 370, 395, 20, WHITE);
+        }
+        else if (currentState == YEAR_SELECT)
+        {
+            DrawText("Select Year: 1, 2, or 3", 200, 150, 20, BLACK);
+            Rectangle b1 = {200, 200, 50, 50};
+            DrawRectangleRec(b1, BLUE);
+            DrawText("1", 215, 215, 20, WHITE);
+            Rectangle b2 = {260, 200, 50, 50};
+            DrawRectangleRec(b2, BLUE);
+            DrawText("2", 275, 215, 20, WHITE);
+            Rectangle b3 = {320, 200, 50, 50};
+            DrawRectangleRec(b3, BLUE);
+            DrawText("3", 335, 215, 20, WHITE);
+        }
+        else if (currentState == SEMESTER_SELECT)
+        {
+            DrawText("Select Semester: 1 or 2", 200, 150, 20, BLACK);
+            Rectangle b1 = {200, 200, 50, 50};
+            DrawRectangleRec(b1, BLUE);
+            DrawText("1", 215, 215, 20, WHITE);
+            Rectangle b2 = {260, 200, 50, 50};
+            DrawRectangleRec(b2, BLUE);
+            DrawText("2", 275, 215, 20, WHITE);
+        }
+        else if (currentState == MODULE_SELECT)
+        {
+            DrawText("Select Module:", 200, 20, 20, BLACK);
+            BeginScissorMode(190, 50, 420, 400); // clip to button area
+            for (int i = 0; i < nbModules; i++)
+            {
+                Rectangle b = {200, 50 + i * 60 + moduleScrollY, 400, 50};
+                DrawRectangleRec(b, BLUE);
+                DrawText(currentModules[i].nom, 210, 65 + i * 60 + moduleScrollY, 20, WHITE);
+            }
+            EndScissorMode();
+        }
+        else if (currentState == EPREUVE_SELECT)
+        {
+            DrawText("Select Epreuve to calculate:", 200, 20, 20, BLACK);
+            BeginScissorMode(190, 50, 420, 400);
+            for (int i = 0; i < selectedModule.nb_epreuves; i++)
+            {
+                Rectangle b = {200, 50 + i * 60 + epreuveScrollY, 400, 50};
+                DrawRectangleRec(b, BLUE);
+                DrawText(selectedModule.epreuves[i].nom, 210, 65 + i * 60 + epreuveScrollY, 20, WHITE);
+            }
+            EndScissorMode();
+        }
+        else if (currentState == GRADE_INPUT)
+        {
+            DrawText(selectedModule.epreuves[inputIndices[currentInputIndex]].nom, 200, 150, 20, BLACK);
+            Rectangle inputRect = {200, 180, 400, 30};
+            DrawRectangleRec(inputRect, LIGHTGRAY);
+            DrawRectangleLinesEx(inputRect, 2, BLACK);
+            DrawText(inputBuffer, 210, 185, 20, BLACK);
+
+            Rectangle nextButton = {300, 230, 200, 50};
+            DrawRectangleRec(nextButton, GREEN);
+            DrawText("Next", 360, 245, 20, WHITE);
+        }
+        else if (currentState == RESULT_DISPLAY)
+        {
+            DrawText("Result:", 200, 150, 20, BLACK);
+            DrawText(resultDisplay, 200, 180, 20, BLACK);
+            Rectangle backButton = {300, 380, 200, 50};
+            DrawRectangleRec(backButton, RED);
+            DrawText("Back", 370, 395, 20, WHITE);
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), backButton))
+            {
+                currentState = MAIN;
+            }
+        }
+
+        EndDrawing();
+    }
+
+    // Close the window
+    CloseWindow();
+
+    return 0;
+}
