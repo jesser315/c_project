@@ -1,0 +1,29 @@
+WEEKLY STUDY SCHEDULE (JAN 12 - JAN 16)
+
+LUNDI, 12/01
+- 08:30 - 10:00: Routage et Commutation dans les réseaux (Prof. Mohamed Slim BEN FRADJ)
+- 10:30 - 12:00: Routage et Commutation dans les réseaux (Prof. Mohamed Slim BEN FRADJ)
+- 13:00 - 14:30: Architecture et programmation embarquée (Prof. Khaled Grati)
+- 14:45 - 16:15: Architecture et programmation embarquée (Prof. Khaled Grati)
+
+MARDI, 13/01
+- 08:30 - 10:00: Projet de conception RF et Electronique (Prof. Ons BEN RHOUMA)
+- 10:30 - 12:00: Management des projets (Prof. Nadia LAABIDI)
+- 13:00 - 14:30: Anglais II (Prof. Samia LOUKIL)
+- 14:45 - 16:15: Anglais II (Prof. Samia LOUKIL)
+
+MERCREDI, 14/01
+- 08:30 - 10:00: Pacte (Prof. Encadrant PACTE)
+- 10:30 - 12:00: Pacte (Prof. Encadrant PACTE)
+
+JEUDI, 15/01
+- 08:30 - 10:00: Recherche opérationnelle (Prof. Sameh NAJEH)
+- 10:30 - 12:00: Recherche opérationnelle (Prof. Sameh NAJEH)
+- 13:00 - 14:30: Linux et programmation système (Prof. Wiem ZEMZEM)
+- 14:45 - 16:15: Linux et programmation système (Prof. Wiem ZEMZEM)
+
+VENDREDI, 16/01
+- 08:30 - 10:00: Traitement du signal (Prof. Hichem BESBES)
+- 10:30 - 12:00: Traitement du signal (Prof. Hichem BESBES)
+- 14:00 - 15:30: Conception des bases de données relationnelles (Prof. Zied CHOUKAIER)
+- 15:45 - 17:15: Conception des bases de données relationnelles (Prof. Zied CHOUKAIER)

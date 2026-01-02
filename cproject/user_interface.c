@@ -19,6 +19,79 @@ typedef struct
 
 char *search_student_class(const char *name);
 
+void get_schedule(char class_choice, int day, int hour, char *subject, char *teacher)
+{
+    char filename[100];
+    if (class_choice == 'c')
+        strcpy(filename, "database/supcom/schedule/indp1c.txt");
+    else if (class_choice == 'd')
+        strcpy(filename, "database/supcom/schedule/indp1d.txt");
+    else if (class_choice == 'e')
+        strcpy(filename, "database/supcom/schedule/indp1E.txt");
+    else
+    {
+        strcpy(subject, "Schedule not available");
+        strcpy(teacher, "");
+        return;
+    }
+    FILE *fp = fopen(filename, "r");
+    if (!fp)
+    {
+        strcpy(subject, "Error opening file");
+        strcpy(teacher, "");
+        return;
+    }
+    char line[256];
+    char day_names[5][20] = {"MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"};
+    char day_names_fr[5][20] = {"LUNDI", "MARDI", "MERCREDI", "JEUDI", "VENDREDI"};
+    int current_day = -1;
+    while (fgets(line, sizeof(line), fp))
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            if (strstr(line, day_names[i]) || strstr(line, day_names_fr[i]))
+            {
+                current_day = i;
+                break;
+            }
+        }
+        if (current_day == day - 1)
+        {
+            if (strstr(line, "- "))
+            {
+                int start_hour;
+                if (sscanf(line, "- %d:", &start_hour) == 1)
+                {
+                    if (start_hour == hour)
+                    {
+                        char *colon = strstr(line, ": ");
+                        if (colon)
+                        {
+                            char *subject_start = colon + 2;
+                            char *prof_start = strstr(subject_start, "(Prof. ");
+                            if (prof_start)
+                            {
+                                *prof_start = '\0';
+                                prof_start += 7;
+                                char *prof_end = strstr(prof_start, ")");
+                                if (prof_end)
+                                    *prof_end = '\0';
+                                strcpy(subject, subject_start);
+                                strcpy(teacher, prof_start);
+                                fclose(fp);
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    strcpy(subject, "No class at that time");
+    strcpy(teacher, "");
+    fclose(fp);
+}
+
 typedef enum
 {
     MAIN,
@@ -29,17 +102,21 @@ typedef enum
     MODULE_SELECT,
     EPREUVE_SELECT,
     GRADE_INPUT,
-    RESULT_DISPLAY
+    RESULT_DISPLAY,
+    SCHEDULE
 } State;
 
 int main()
 {
     // Initialize the window
-    InitWindow(800, 450, "Student Class Search");
+    InitWindow(1000, 600, "Student Class Search");
 
     State currentState = MAIN;
     char inputText[100] = "";
     char resultText[100] = "";
+
+    // Load logo texture
+    Texture2D logo = LoadTexture("assets/supcom.png");
 
     // Variables for minimum grade
     int selectedYear = 0;
@@ -56,6 +133,14 @@ int main()
     float epreuveScrollY = 0.0f;
     int inputIndices[10];
     int numInputs;
+
+    // Schedule variables
+    int scheduleStep = 0;
+    char selectedClass = '\0';
+    int selectedDay = 0;
+    int selectedHour = 0;
+    char scheduleSubject[100] = "";
+    char scheduleTeacher[100] = "";
 
     // Module definitions
     Module inf01 = {"INF01", "Algorithmique & Prog", 4, {{"Examen Algo", 0.35}, {"DS Algo", 0.15}, {"TP Atelier", 0.25}, {"Examen Archi", 0.25}}};
@@ -135,6 +220,17 @@ int main()
             if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), minGradeButton))
             {
                 currentState = YEAR_SELECT;
+            }
+            Rectangle scheduleButton = {300, 320, 200, 50};
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), scheduleButton))
+            {
+                currentState = SCHEDULE;
+                scheduleStep = 0;
+                selectedClass = '\0';
+                selectedDay = 0;
+                selectedHour = 0;
+                scheduleSubject[0] = '\0';
+                scheduleTeacher[0] = '\0';
             }
         }
         else if (currentState == SEARCH)
@@ -335,24 +431,81 @@ int main()
                 currentState = MAIN;
             }
         }
+        else if (currentState == SCHEDULE)
+        {
+            if (scheduleStep == 0)
+            {
+                // Class selection
+                char classes[6] = {'a', 'b', 'c', 'd', 'e', 'f'};
+                for (int i = 0; i < 6; i++)
+                {
+                    Rectangle b = {200 + i * 60, 200, 50, 50};
+                    if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), b))
+                    {
+                        selectedClass = classes[i];
+                        scheduleStep = 1;
+                    }
+                }
+            }
+            else if (scheduleStep == 1)
+            {
+                // Day selection
+                for (int i = 0; i < 5; i++)
+                {
+                    Rectangle b = {200 + i * 60, 200, 50, 50};
+                    if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), b))
+                    {
+                        selectedDay = i + 1;
+                        scheduleStep = 2;
+                    }
+                }
+            }
+            else if (scheduleStep == 2)
+            {
+                // Hour selection
+                for (int i = 0; i < 9; i++)
+                {
+                    Rectangle b = {150 + i * 50, 200, 40, 50};
+                    if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), b))
+                    {
+                        selectedHour = 8 + i;
+                        // Now get the schedule
+                        // Call a function to get subject and teacher
+                        get_schedule(selectedClass, selectedDay, selectedHour, scheduleSubject, scheduleTeacher);
+                        scheduleStep = 3;
+                    }
+                }
+            }
+            else if (scheduleStep == 3)
+            {
+                // Result displayed, back handled in draw
+            }
+        }
 
         // Draw
         BeginDrawing();
         ClearBackground(RAYWHITE);
 
+        // Draw logo
+        float logoScale = 150.0f / logo.width;
+        DrawTextureEx(logo, (Vector2){0, 0}, 0.0f, logoScale, WHITE);
+
         if (currentState == MAIN)
         {
-            DrawText("Student Class Search System", 250, 150, 24, BLACK);
+            DrawText("SUPCom-Easier", 280, 150, 32, BLACK);
             Rectangle buttonRect = {300, 200, 200, 50};
             DrawRectangleRec(buttonRect, BLUE);
-            DrawText("Search Class", 330, 215, 20, WHITE);
+            DrawText("Search Class", 330, 215, 24, WHITE);
             Rectangle minGradeButton = {300, 260, 200, 50};
             DrawRectangleRec(minGradeButton, GREEN);
-            DrawText("Minimum Grade", 320, 275, 20, WHITE);
+            DrawText("Minimum Grade", 320, 275, 24, WHITE);
+            Rectangle scheduleButton = {300, 320, 200, 50};
+            DrawRectangleRec(scheduleButton, PURPLE);
+            DrawText("Schedule", 350, 335, 24, WHITE);
         }
         else if (currentState == SEARCH)
         {
-            DrawText("Enter student name:", 200, 150, 20, BLACK);
+            DrawText("Enter student name:", 200, 150, 24, BLACK);
             Rectangle inputRect = {200, 180, 400, 30};
             DrawRectangleRec(inputRect, LIGHTGRAY);
             DrawRectangleLinesEx(inputRect, 2, BLACK);
@@ -360,21 +513,21 @@ int main()
 
             Rectangle searchButton = {300, 230, 200, 50};
             DrawRectangleRec(searchButton, GREEN);
-            DrawText("Search", 360, 245, 20, WHITE);
+            DrawText("Search", 360, 245, 24, WHITE);
 
             if (resultText[0] != '\0')
             {
-                DrawText("Result:", 200, 300, 20, BLACK);
-                DrawText(resultText, 200, 330, 20, BLACK);
+                DrawText("Result:", 200, 300, 24, BLACK);
+                DrawText(resultText, 200, 330, 24, BLACK);
             }
 
             Rectangle backButton = {300, 380, 200, 50};
             DrawRectangleRec(backButton, RED);
-            DrawText("Back", 370, 395, 20, WHITE);
+            DrawText("Back", 370, 395, 24, WHITE);
         }
         else if (currentState == YEAR_SELECT)
         {
-            DrawText("Select Year: 1, 2, or 3", 200, 150, 20, BLACK);
+            DrawText("Select Year: 1, 2, or 3", 200, 150, 24, BLACK);
             Rectangle b1 = {200, 200, 50, 50};
             DrawRectangleRec(b1, BLUE);
             DrawText("1", 215, 215, 20, WHITE);
@@ -387,7 +540,7 @@ int main()
         }
         else if (currentState == SEMESTER_SELECT)
         {
-            DrawText("Select Semester: 1 or 2", 200, 150, 20, BLACK);
+            DrawText("Select Semester: 1 or 2", 200, 150, 24, BLACK);
             Rectangle b1 = {200, 200, 50, 50};
             DrawRectangleRec(b1, BLUE);
             DrawText("1", 215, 215, 20, WHITE);
@@ -397,7 +550,7 @@ int main()
         }
         else if (currentState == MODULE_SELECT)
         {
-            DrawText("Select Module:", 200, 20, 20, BLACK);
+            DrawText("Select Module:", 200, 20, 24, BLACK);
             BeginScissorMode(190, 50, 420, 400); // clip to button area
             for (int i = 0; i < nbModules; i++)
             {
@@ -409,7 +562,7 @@ int main()
         }
         else if (currentState == EPREUVE_SELECT)
         {
-            DrawText("Select Epreuve to calculate:", 200, 20, 20, BLACK);
+            DrawText("Select Epreuve to calculate:", 200, 20, 24, BLACK);
             BeginScissorMode(190, 50, 420, 400);
             for (int i = 0; i < selectedModule.nb_epreuves; i++)
             {
@@ -421,7 +574,7 @@ int main()
         }
         else if (currentState == GRADE_INPUT)
         {
-            DrawText(selectedModule.epreuves[inputIndices[currentInputIndex]].nom, 200, 150, 20, BLACK);
+            DrawText(selectedModule.epreuves[inputIndices[currentInputIndex]].nom, 200, 150, 24, BLACK);
             Rectangle inputRect = {200, 180, 400, 30};
             DrawRectangleRec(inputRect, LIGHTGRAY);
             DrawRectangleLinesEx(inputRect, 2, BLACK);
@@ -429,23 +582,77 @@ int main()
 
             Rectangle nextButton = {300, 230, 200, 50};
             DrawRectangleRec(nextButton, GREEN);
-            DrawText("Next", 360, 245, 20, WHITE);
+            DrawText("Next", 360, 245, 24, WHITE);
         }
         else if (currentState == RESULT_DISPLAY)
         {
-            DrawText("Result:", 200, 150, 20, BLACK);
-            DrawText(resultDisplay, 200, 180, 20, BLACK);
+            DrawText("Result:", 200, 150, 24, BLACK);
+            DrawText(resultDisplay, 200, 180, 24, BLACK);
             Rectangle backButton = {300, 380, 200, 50};
             DrawRectangleRec(backButton, RED);
-            DrawText("Back", 370, 395, 20, WHITE);
+            DrawText("Back", 370, 395, 24, WHITE);
             if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), backButton))
             {
                 currentState = MAIN;
             }
         }
+        else if (currentState == SCHEDULE)
+        {
+            if (scheduleStep == 0)
+            {
+                DrawText("Select Class: a, b, c, d, e, f", 200, 150, 24, BLACK);
+                char classes[6] = {'a', 'b', 'c', 'd', 'e', 'f'};
+                for (int i = 0; i < 6; i++)
+                {
+                    Rectangle b = {200 + i * 60, 200, 50, 50};
+                    DrawRectangleRec(b, BLUE);
+                    char text[2] = {classes[i], '\0'};
+                    DrawText(text, 215 + i * 60, 215, 20, WHITE);
+                }
+            }
+            else if (scheduleStep == 1)
+            {
+                DrawText("Select Day: 1=Monday, 2=Tuesday, 3=Wednesday, 4=Thursday, 5=Friday", 100, 150, 24, BLACK);
+                for (int i = 0; i < 5; i++)
+                {
+                    Rectangle b = {200 + i * 60, 200, 50, 50};
+                    DrawRectangleRec(b, BLUE);
+                    char text[2] = {'1' + i, '\0'};
+                    DrawText(text, 215 + i * 60, 215, 20, WHITE);
+                }
+            }
+            else if (scheduleStep == 2)
+            {
+                DrawText("Select Hour: 8 to 16", 200, 150, 24, BLACK);
+                for (int i = 0; i < 9; i++)
+                {
+                    Rectangle b = {150 + i * 50, 200, 40, 50};
+                    DrawRectangleRec(b, BLUE);
+                    char text[3];
+                    sprintf(text, "%d", 8 + i);
+                    DrawText(text, 155 + i * 50, 215, 20, WHITE);
+                }
+            }
+            else if (scheduleStep == 3)
+            {
+                DrawText("Schedule Info:", 200, 150, 24, BLACK);
+                DrawText(TextFormat("Subject: %s", scheduleSubject), 200, 180, 24, BLACK);
+                DrawText(TextFormat("Teacher: %s", scheduleTeacher), 200, 210, 24, BLACK);
+                Rectangle backButton = {300, 380, 200, 50};
+                DrawRectangleRec(backButton, RED);
+                DrawText("Back", 370, 395, 24, WHITE);
+                if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), backButton))
+                {
+                    currentState = MAIN;
+                }
+            }
+        }
 
         EndDrawing();
     }
+
+    // Unload texture
+    UnloadTexture(logo);
 
     // Close the window
     CloseWindow();
