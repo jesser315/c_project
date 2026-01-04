@@ -1,7 +1,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "C:\Users\jesse\OneDrive\Desktop\cproject\raylib-5.5_win64_mingw-w64\include\raylib.h"
+#include "raylib-5.5_win64_mingw-w64\include\raylib.h"
 
 typedef struct
 {
@@ -18,6 +18,331 @@ typedef struct
 } Module;
 
 char *search_student_class(const char *name);
+
+typedef struct Etudiant
+{
+    char colone[20];
+    struct Etudiant *suivant;
+} Cellule;
+
+typedef struct ligne
+{
+    char donnee[1024];
+    struct ligne *suivant;
+} celluleligne;
+
+int logique_get_data_int(int n, char *ligne)
+{
+    char copie[1056];
+    strcpy(copie, ligne);
+
+    char *separateur = ",";
+    char *token = strtok(copie, separateur);
+    int i = 0;
+
+    while (token != NULL)
+    {
+        if (i == n)
+        {
+            return atoi(token);
+        }
+        token = strtok(NULL, separateur);
+        i++;
+    }
+
+    return -1;
+}
+
+char *logique_get_data_string(int n, char *ligne)
+{
+    static char resultat[256];
+    char copie[1056];
+    strcpy(copie, ligne);
+
+    char *token = strtok(copie, ",");
+    int i = 0;
+
+    while (token != NULL)
+    {
+        if (i == n)
+        {
+            strcpy(resultat, token);
+            return resultat;
+        }
+        token = strtok(NULL, ",");
+        i++;
+    }
+    return NULL;
+}
+
+void logique_ajouterEnQueue(Cellule **tete, char *nouveauNom)
+{
+    Cellule *nouveau = malloc(sizeof(Cellule));
+    if (nouveau == NULL)
+        return;
+
+    strcpy(nouveau->colone, nouveauNom);
+    nouveau->suivant = NULL;
+
+    if (*tete == NULL)
+    {
+        *tete = nouveau;
+    }
+    else
+    {
+        Cellule *temp = *tete;
+        while (temp->suivant != NULL)
+        {
+            temp = temp->suivant;
+        }
+        temp->suivant = nouveau;
+    }
+}
+
+int logique_trouverPosition(Cellule *tete, char *nomCherche)
+{
+    int index = 0;
+    Cellule *courant = tete;
+
+    while (courant != NULL)
+    {
+        if (strcmp(courant->colone, nomCherche) == 0)
+        {
+            return index;
+        }
+        courant = courant->suivant;
+        index++;
+    }
+    return -1;
+}
+
+int logique_numero_colonne(char *nom_cherche)
+{
+    Cellule *maListe = NULL;
+
+    logique_ajouterEnQueue(&maListe, "Nom");
+    logique_ajouterEnQueue(&maListe, "Prenom");
+    logique_ajouterEnQueue(&maListe, "Niveau");
+    logique_ajouterEnQueue(&maListe, "Classe");
+    logique_ajouterEnQueue(&maListe, "Moyenne");
+    logique_ajouterEnQueue(&maListe, "Pt");
+
+    int position = logique_trouverPosition(maListe, nom_cherche);
+
+    Cellule *courant = maListe;
+    while (courant != NULL)
+    {
+        Cellule *aSupprimer = courant;
+        courant = courant->suivant;
+        free(aSupprimer);
+    }
+
+    return position;
+}
+
+int logique_compter_sous_chaine(char *cond)
+{
+    int count = 1;
+    char *temp = cond;
+    while ((temp = strstr(temp, " and ")) != NULL)
+    {
+        count++;
+        temp += 5;
+    }
+    return count;
+}
+
+char **logique_les_condition(char *cond)
+{
+    int nb_cond = logique_compter_sous_chaine(cond);
+
+    char **list = malloc(nb_cond * sizeof(char *));
+    if (list == NULL)
+        return NULL;
+
+    char *copie_cond = strdup(cond);
+    char *curseur = copie_cond;
+    char *suivant;
+
+    int i = 0;
+    while ((suivant = strstr(curseur, " and ")) != NULL && i < nb_cond)
+    {
+        int taille = suivant - curseur;
+        list[i] = malloc((taille + 1) * sizeof(char));
+        strncpy(list[i], curseur, taille);
+        list[i][taille] = '\0';
+
+        curseur = suivant + 5;
+        i++;
+    }
+
+    list[i] = strdup(curseur);
+
+    free(copie_cond);
+    return list;
+}
+
+int logique_estEntierValide(const char *chaine)
+{
+    char *fin;
+    long val = strtol(chaine, &fin, 10);
+
+    if (fin == chaine || (*fin != '\0'))
+    {
+        return 0;
+    }
+    return 1;
+}
+
+void logique_filtre(char *cond, char *result)
+{
+    char colone[50], compa[5], nombre[20];
+    sscanf(cond, "%49s %4s %19s", colone, compa, nombre);
+
+    int n = logique_numero_colonne(colone);
+    if (n == -1)
+    {
+        sprintf(result, "Erreur : Colonne '%s' introuvable.\n", colone);
+        return;
+    }
+
+    FILE *f_in = fopen("logiqueSQL/intermidiaire.txt", "r");
+    FILE *f_out = fopen("logiqueSQL/output.txt", "w");
+
+    if (!f_in || !f_out)
+    {
+        sprintf(result, "Erreur ouverture fichiers temp\n");
+        return;
+    }
+
+    char ligne[1056];
+    while (fgets(ligne, sizeof(ligne), f_in) != NULL)
+    {
+        int garde_ligne = 0;
+
+        if (strcmp(compa, "==") == 0)
+        {
+            if (logique_estEntierValide(nombre))
+            {
+                if (logique_get_data_int(n, ligne) == atoi(nombre))
+                    garde_ligne = 1;
+            }
+            else
+            {
+                char *s = logique_get_data_string(n, ligne);
+                if (s && strcmp(s, nombre) == 0)
+                    garde_ligne = 1;
+            }
+        }
+        else
+        {
+            int val_ligne = logique_get_data_int(n, ligne);
+            int val_cond = atoi(nombre);
+
+            if (strcmp(compa, "<=") == 0)
+            {
+                if (val_ligne <= val_cond)
+                    garde_ligne = 1;
+            }
+            else if (strcmp(compa, ">=") == 0)
+            {
+                if (val_ligne >= val_cond)
+                    garde_ligne = 1;
+            }
+            else if (strcmp(compa, "<") == 0)
+            {
+                if (val_ligne < val_cond)
+                    garde_ligne = 1;
+            }
+            else if (strcmp(compa, ">") == 0)
+            {
+                if (val_ligne > val_cond)
+                    garde_ligne = 1;
+            }
+        }
+
+        if (garde_ligne)
+        {
+            fputs(ligne, f_out);
+        }
+    }
+
+    fclose(f_in);
+    fclose(f_out);
+
+    f_out = fopen("logiqueSQL/output.txt", "r");
+    f_in = fopen("logiqueSQL/intermidiaire.txt", "w");
+
+    while (fgets(ligne, sizeof(ligne), f_out) != NULL)
+    {
+        fputs(ligne, f_in);
+    }
+
+    fclose(f_in);
+    fclose(f_out);
+}
+
+void logique_sql_process(char *conditions, char *result)
+{
+    FILE *f_src = fopen("logiqueSQL/supcom.txt", "r");
+    FILE *f_work = fopen("logiqueSQL/intermidiaire.txt", "w");
+
+    if (!f_src)
+    {
+        sprintf(result, "Erreur : Impossible d'ouvrir logiqueSQL/supcom.txt\n");
+        return;
+    }
+
+    char buffer[1056];
+    while (fgets(buffer, sizeof(buffer), f_src) != NULL)
+    {
+        fputs(buffer, f_work);
+    }
+    fclose(f_src);
+    fclose(f_work);
+
+    char **liste_condition = logique_les_condition(conditions);
+    int nb = logique_compter_sous_chaine(conditions);
+
+    for (int i = 0; i < nb; i++)
+    {
+        logique_filtre(liste_condition[i], result);
+        free(liste_condition[i]);
+    }
+    free(liste_condition);
+
+    // Copy final result to output.txt
+    FILE *f_final = fopen("logiqueSQL/intermidiaire.txt", "r");
+    FILE *f_out_final = fopen("logiqueSQL/output.txt", "w");
+    while (fgets(buffer, sizeof(buffer), f_final) != NULL)
+    {
+        fputs(buffer, f_out_final);
+    }
+    fclose(f_final);
+    fclose(f_out_final);
+
+    // Now read the final result from output.txt
+    FILE *f_result = fopen("logiqueSQL/output.txt", "r");
+    if (!f_result)
+    {
+        sprintf(result, "Erreur lecture resultat\n");
+        return;
+    }
+
+    result[0] = '\0';
+    while (fgets(buffer, sizeof(buffer), f_result) != NULL)
+    {
+        if (strlen(result) + strlen(buffer) < 19999)
+        {
+            strcat(result, buffer);
+        }
+        else
+        {
+            break;
+        }
+    }
+    fclose(f_result);
+}
 
 void get_schedule(char class_choice, int day, int hour, char *subject, char *teacher)
 {
@@ -103,13 +428,19 @@ typedef enum
     EPREUVE_SELECT,
     GRADE_INPUT,
     RESULT_DISPLAY,
-    SCHEDULE
+    SCHEDULE,
+    LOGIQUE_SQL,
+    LOGIQUE_INPUT,
+    LOGIQUE_RESULT
 } State;
 
 int main()
 {
     // Initialize the window
     InitWindow(1000, 600, "Student Class Search");
+
+    // Load custom font
+    Font customFont = LoadFont("C:/Windows/Fonts/arial.ttf");
 
     State currentState = MAIN;
     char inputText[100] = "";
@@ -141,6 +472,10 @@ int main()
     int selectedHour = 0;
     char scheduleSubject[100] = "";
     char scheduleTeacher[100] = "";
+
+    // LogiqueSQL variables
+    char logiqueCondition[256] = "";
+    char logiqueResult[20000] = "";
 
     // Module definitions
     Module inf01 = {"INF01", "Algorithmique & Prog", 4, {{"Examen Algo", 0.35}, {"DS Algo", 0.15}, {"TP Atelier", 0.25}, {"Examen Archi", 0.25}}};
@@ -231,6 +566,13 @@ int main()
                 selectedHour = 0;
                 scheduleSubject[0] = '\0';
                 scheduleTeacher[0] = '\0';
+            }
+            Rectangle logiqueButton = {300, 380, 200, 50};
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), logiqueButton))
+            {
+                currentState = LOGIQUE_INPUT;
+                logiqueCondition[0] = '\0';
+                logiqueResult[0] = '\0';
             }
         }
         else if (currentState == SEARCH)
@@ -481,6 +823,43 @@ int main()
                 // Result displayed, back handled in draw
             }
         }
+        else if (currentState == LOGIQUE_INPUT)
+        {
+            // Handle input for condition
+            int charPressed = GetCharPressed();
+            if (charPressed >= 32 && charPressed <= 126 && strlen(logiqueCondition) < 255)
+            {
+                int len = strlen(logiqueCondition);
+                logiqueCondition[len] = (char)charPressed;
+                logiqueCondition[len + 1] = '\0';
+            }
+            if (IsKeyPressed(KEY_BACKSPACE) && strlen(logiqueCondition) > 0)
+            {
+                logiqueCondition[strlen(logiqueCondition) - 1] = '\0';
+            }
+
+            Rectangle okButton = {300, 230, 200, 50};
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), okButton))
+            {
+                // Process the condition and get result
+                logique_sql_process(logiqueCondition, logiqueResult);
+                currentState = LOGIQUE_RESULT;
+            }
+
+            Rectangle backButton = {300, 290, 200, 50};
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), backButton))
+            {
+                currentState = MAIN;
+            }
+        }
+        else if (currentState == LOGIQUE_RESULT)
+        {
+            Rectangle backButton = {300, 500, 200, 50};
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), backButton))
+            {
+                currentState = MAIN;
+            }
+        }
 
         // Draw
         BeginDrawing();
@@ -492,105 +871,108 @@ int main()
 
         if (currentState == MAIN)
         {
-            DrawText("SUPCom-Easier", 280, 150, 32, BLACK);
+            DrawTextEx(customFont, "SUPCom-Easier", (Vector2){280, 150}, 32, 1, BLACK);
             Rectangle buttonRect = {300, 200, 200, 50};
             DrawRectangleRec(buttonRect, BLUE);
-            DrawText("Search Class", 330, 215, 24, WHITE);
+            DrawTextEx(customFont, "Search Class", (Vector2){330, 215}, 24, 1, WHITE);
             Rectangle minGradeButton = {300, 260, 200, 50};
             DrawRectangleRec(minGradeButton, GREEN);
-            DrawText("Minimum Grade", 320, 275, 24, WHITE);
+            DrawTextEx(customFont, "Minimum Grade", (Vector2){320, 275}, 24, 1, WHITE);
             Rectangle scheduleButton = {300, 320, 200, 50};
             DrawRectangleRec(scheduleButton, PURPLE);
-            DrawText("Schedule", 350, 335, 24, WHITE);
+            DrawTextEx(customFont, "Schedule", (Vector2){350, 335}, 24, 1, WHITE);
+            Rectangle logiqueButton = {300, 380, 200, 50};
+            DrawRectangleRec(logiqueButton, ORANGE);
+            DrawTextEx(customFont, "LogiqueSQL", (Vector2){340, 395}, 24, 1, WHITE);
         }
         else if (currentState == SEARCH)
         {
-            DrawText("Enter student name:", 200, 150, 24, BLACK);
+            DrawTextEx(customFont, "Enter student name:", (Vector2){200, 150}, 24, 1, BLACK);
             Rectangle inputRect = {200, 180, 400, 30};
             DrawRectangleRec(inputRect, LIGHTGRAY);
             DrawRectangleLinesEx(inputRect, 2, BLACK);
-            DrawText(inputText, 210, 185, 20, BLACK);
+            DrawTextEx(customFont, inputText, (Vector2){210, 185}, 20, 1, BLACK);
 
             Rectangle searchButton = {300, 230, 200, 50};
             DrawRectangleRec(searchButton, GREEN);
-            DrawText("Search", 360, 245, 24, WHITE);
+            DrawTextEx(customFont, "Search", (Vector2){360, 245}, 24, 1, WHITE);
 
             if (resultText[0] != '\0')
             {
-                DrawText("Result:", 200, 300, 24, BLACK);
-                DrawText(resultText, 200, 330, 24, BLACK);
+                DrawTextEx(customFont, "Result:", (Vector2){200, 300}, 24, 1, BLACK);
+                DrawTextEx(customFont, resultText, (Vector2){200, 330}, 24, 1, BLACK);
             }
 
             Rectangle backButton = {300, 380, 200, 50};
             DrawRectangleRec(backButton, RED);
-            DrawText("Back", 370, 395, 24, WHITE);
+            DrawTextEx(customFont, "Back", (Vector2){370, 395}, 24, 1, WHITE);
         }
         else if (currentState == YEAR_SELECT)
         {
-            DrawText("Select Year: 1, 2, or 3", 200, 150, 24, BLACK);
+            DrawTextEx(customFont, "Select Year: 1, 2, or 3", (Vector2){200, 150}, 24, 1, BLACK);
             Rectangle b1 = {200, 200, 50, 50};
             DrawRectangleRec(b1, BLUE);
-            DrawText("1", 215, 215, 20, WHITE);
+            DrawTextEx(customFont, "1", (Vector2){215, 215}, 20, 1, WHITE);
             Rectangle b2 = {260, 200, 50, 50};
             DrawRectangleRec(b2, BLUE);
-            DrawText("2", 275, 215, 20, WHITE);
+            DrawTextEx(customFont, "2", (Vector2){275, 215}, 20, 1, WHITE);
             Rectangle b3 = {320, 200, 50, 50};
             DrawRectangleRec(b3, BLUE);
-            DrawText("3", 335, 215, 20, WHITE);
+            DrawTextEx(customFont, "3", (Vector2){335, 215}, 20, 1, WHITE);
         }
         else if (currentState == SEMESTER_SELECT)
         {
-            DrawText("Select Semester: 1 or 2", 200, 150, 24, BLACK);
+            DrawTextEx(customFont, "Select Semester: 1 or 2", (Vector2){200, 150}, 24, 1, BLACK);
             Rectangle b1 = {200, 200, 50, 50};
             DrawRectangleRec(b1, BLUE);
-            DrawText("1", 215, 215, 20, WHITE);
+            DrawTextEx(customFont, "1", (Vector2){215, 215}, 20, 1, WHITE);
             Rectangle b2 = {260, 200, 50, 50};
             DrawRectangleRec(b2, BLUE);
-            DrawText("2", 275, 215, 20, WHITE);
+            DrawTextEx(customFont, "2", (Vector2){275, 215}, 20, 1, WHITE);
         }
         else if (currentState == MODULE_SELECT)
         {
-            DrawText("Select Module:", 200, 20, 24, BLACK);
+            DrawTextEx(customFont, "Select Module:", (Vector2){200, 20}, 24, 1, BLACK);
             BeginScissorMode(190, 50, 420, 400); // clip to button area
             for (int i = 0; i < nbModules; i++)
             {
                 Rectangle b = {200, 50 + i * 60 + moduleScrollY, 400, 50};
                 DrawRectangleRec(b, BLUE);
-                DrawText(currentModules[i].nom, 210, 65 + i * 60 + moduleScrollY, 20, WHITE);
+                DrawTextEx(customFont, currentModules[i].nom, (Vector2){210, 65 + i * 60 + moduleScrollY}, 20, 1, WHITE);
             }
             EndScissorMode();
         }
         else if (currentState == EPREUVE_SELECT)
         {
-            DrawText("Select Epreuve to calculate:", 200, 20, 24, BLACK);
+            DrawTextEx(customFont, "Select Epreuve to calculate:", (Vector2){200, 20}, 24, 1, BLACK);
             BeginScissorMode(190, 50, 420, 400);
             for (int i = 0; i < selectedModule.nb_epreuves; i++)
             {
                 Rectangle b = {200, 50 + i * 60 + epreuveScrollY, 400, 50};
                 DrawRectangleRec(b, BLUE);
-                DrawText(selectedModule.epreuves[i].nom, 210, 65 + i * 60 + epreuveScrollY, 20, WHITE);
+                DrawTextEx(customFont, selectedModule.epreuves[i].nom, (Vector2){210, 65 + i * 60 + epreuveScrollY}, 20, 1, WHITE);
             }
             EndScissorMode();
         }
         else if (currentState == GRADE_INPUT)
         {
-            DrawText(selectedModule.epreuves[inputIndices[currentInputIndex]].nom, 200, 150, 24, BLACK);
+            DrawTextEx(customFont, selectedModule.epreuves[inputIndices[currentInputIndex]].nom, (Vector2){200, 150}, 24, 1, BLACK);
             Rectangle inputRect = {200, 180, 400, 30};
             DrawRectangleRec(inputRect, LIGHTGRAY);
             DrawRectangleLinesEx(inputRect, 2, BLACK);
-            DrawText(inputBuffer, 210, 185, 20, BLACK);
+            DrawTextEx(customFont, inputBuffer, (Vector2){210, 185}, 20, 1, BLACK);
 
             Rectangle nextButton = {300, 230, 200, 50};
             DrawRectangleRec(nextButton, GREEN);
-            DrawText("Next", 360, 245, 24, WHITE);
+            DrawTextEx(customFont, "Next", (Vector2){360, 245}, 24, 1, WHITE);
         }
         else if (currentState == RESULT_DISPLAY)
         {
-            DrawText("Result:", 200, 150, 24, BLACK);
-            DrawText(resultDisplay, 200, 180, 24, BLACK);
+            DrawTextEx(customFont, "Result:", (Vector2){200, 150}, 24, 1, BLACK);
+            DrawTextEx(customFont, resultDisplay, (Vector2){200, 180}, 24, 1, BLACK);
             Rectangle backButton = {300, 380, 200, 50};
             DrawRectangleRec(backButton, RED);
-            DrawText("Back", 370, 395, 24, WHITE);
+            DrawTextEx(customFont, "Back", (Vector2){370, 395}, 24, 1, WHITE);
             if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), backButton))
             {
                 currentState = MAIN;
@@ -600,56 +982,84 @@ int main()
         {
             if (scheduleStep == 0)
             {
-                DrawText("Select Class: a, b, c, d, e, f", 200, 150, 24, BLACK);
+                DrawTextEx(customFont, "Select Class: a, b, c, d, e, f", (Vector2){200, 150}, 24, 1, BLACK);
                 char classes[6] = {'a', 'b', 'c', 'd', 'e', 'f'};
                 for (int i = 0; i < 6; i++)
                 {
                     Rectangle b = {200 + i * 60, 200, 50, 50};
                     DrawRectangleRec(b, BLUE);
                     char text[2] = {classes[i], '\0'};
-                    DrawText(text, 215 + i * 60, 215, 20, WHITE);
+                    DrawTextEx(customFont, text, (Vector2){215 + i * 60, 215}, 20, 1, WHITE);
                 }
             }
             else if (scheduleStep == 1)
             {
-                DrawText("Select Day: 1=Monday, 2=Tuesday, 3=Wednesday, 4=Thursday, 5=Friday", 100, 150, 24, BLACK);
+                DrawTextEx(customFont, "Select Day: 1=Monday, 2=Tuesday, 3=Wednesday, 4=Thursday, 5=Friday", (Vector2){100, 150}, 24, 1, BLACK);
                 for (int i = 0; i < 5; i++)
                 {
                     Rectangle b = {200 + i * 60, 200, 50, 50};
                     DrawRectangleRec(b, BLUE);
                     char text[2] = {'1' + i, '\0'};
-                    DrawText(text, 215 + i * 60, 215, 20, WHITE);
+                    DrawTextEx(customFont, text, (Vector2){215 + i * 60, 215}, 20, 1, WHITE);
                 }
             }
             else if (scheduleStep == 2)
             {
-                DrawText("Select Hour: 8 to 16", 200, 150, 24, BLACK);
+                DrawTextEx(customFont, "Select Hour: 8 to 16", (Vector2){200, 150}, 24, 1, BLACK);
                 for (int i = 0; i < 9; i++)
                 {
                     Rectangle b = {150 + i * 50, 200, 40, 50};
                     DrawRectangleRec(b, BLUE);
                     char text[3];
                     sprintf(text, "%d", 8 + i);
-                    DrawText(text, 155 + i * 50, 215, 20, WHITE);
+                    DrawTextEx(customFont, text, (Vector2){155 + i * 50, 215}, 20, 1, WHITE);
                 }
             }
             else if (scheduleStep == 3)
             {
-                DrawText("Schedule Info:", 200, 150, 24, BLACK);
-                DrawText(TextFormat("Subject: %s", scheduleSubject), 200, 180, 24, BLACK);
-                DrawText(TextFormat("Teacher: %s", scheduleTeacher), 200, 210, 24, BLACK);
+                DrawTextEx(customFont, "Schedule Info:", (Vector2){200, 150}, 24, 1, BLACK);
+                DrawTextEx(customFont, TextFormat("Subject: %s", scheduleSubject), (Vector2){200, 180}, 24, 1, BLACK);
+                DrawTextEx(customFont, TextFormat("Teacher: %s", scheduleTeacher), (Vector2){200, 210}, 24, 1, BLACK);
                 Rectangle backButton = {300, 380, 200, 50};
                 DrawRectangleRec(backButton, RED);
-                DrawText("Back", 370, 395, 24, WHITE);
+                DrawTextEx(customFont, "Back", (Vector2){370, 395}, 24, 1, WHITE);
                 if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), backButton))
                 {
                     currentState = MAIN;
                 }
             }
         }
+        else if (currentState == LOGIQUE_INPUT)
+        {
+            DrawTextEx(customFont, "Enter condition (e.g., Moyenne > 12 and Classe == A):", (Vector2){150, 150}, 20, 1, BLACK);
+            Rectangle inputRect = {150, 180, 500, 30};
+            DrawRectangleRec(inputRect, LIGHTGRAY);
+            DrawRectangleLinesEx(inputRect, 2, BLACK);
+            DrawTextEx(customFont, logiqueCondition, (Vector2){160, 185}, 20, 1, BLACK);
+
+            Rectangle okButton = {300, 230, 200, 50};
+            DrawRectangleRec(okButton, GREEN);
+            DrawTextEx(customFont, "OK", (Vector2){370, 245}, 24, 1, WHITE);
+
+            Rectangle backButton = {300, 290, 200, 50};
+            DrawRectangleRec(backButton, RED);
+            DrawTextEx(customFont, "Back", (Vector2){370, 305}, 24, 1, WHITE);
+        }
+        else if (currentState == LOGIQUE_RESULT)
+        {
+            DrawTextEx(customFont, "Results:", (Vector2){200, 150}, 24, 1, BLACK);
+            // Display the result text, perhaps with scrolling if long
+            DrawTextEx(customFont, logiqueResult, (Vector2){200, 180}, 16, 1, BLACK);
+            Rectangle backButton = {300, 500, 200, 50};
+            DrawRectangleRec(backButton, RED);
+            DrawTextEx(customFont, "Back", (Vector2){370, 515}, 24, 1, WHITE);
+        }
 
         EndDrawing();
     }
+
+    // Unload font
+    UnloadFont(customFont);
 
     // Unload texture
     UnloadTexture(logo);
